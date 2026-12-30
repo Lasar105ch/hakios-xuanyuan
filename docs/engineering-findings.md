@@ -1,0 +1,48 @@
+# Engineering findings
+
+## Scope
+
+This report summarizes observed results from the iOS 26.6.2 (23G90, `iPhone18,1`) donor running on a Xiaomi 15 Ultra (`xuanyuan`, SM8750). Tests use Silicium/XNULOADER and RAM-staged system images. They do not establish a complete iOS installation.
+
+## Evidence register
+
+| Finding | Evidence | Confidence | Current interpretation |
+|---|---|---:|---|
+| SpringBoard can launch | Settings → General → About displayed iOS 26.6.2 and iPhone 17 Pro on the target. | Confirmed | The donor userland reaches a real SpringBoard UI on this hardware. |
+| v46 SpringBoard crash | Log reports `CASecureIndicatorLayerInvalidName` with invalid indicator `Camera`. | Confirmed | Secure-indicator rendering is unsupported in the current virtual display configuration. |
+| v47 guard permits launch | Guard installed; six invalid secure-indicator render layers were skipped; `systemShellDidFinishLaunching` was observed without a SpringBoard SIGABRT in the captured run. | Confirmed for that run | This contains the exception; it can suppress a privacy indicator and is not a complete secure-indicator implementation. |
+| Native wallpaper path works | PosterBoard registered the real GradientPoster extension, created a poster configuration, accepted a LockScreen role update, and rendered a cyan-blue gradient on Home and Lock screens. | Confirmed for recorded candidates | Poster registration and role setup work when the unsupported Ambient role is excluded. |
+| Custom photo wallpaper | A user-provided image and a 9:20 local derivative are available for integration. No image-backed PosterBoard configuration has been validated. | Open | The verified gradient result does not prove arbitrary photo assets can be installed. |
+| Home Screen app list is limited | User reports two visible apps; a later captured wallpaper run showed Photos and Settings. | Observed; cause open | Compare installed application bundles, icon metadata, and LaunchServices registration. |
+| Asynchronous compositor failure | `CA::OGL push_surface` asserted on a missing transient surface and `backboardd` aborted in an earlier interaction run. | Confirmed for the affected run | The stack included asynchronous render/retain calls; this does not establish a kernel fault. |
+| Async-rendering control | `CA_DISABLE_ASYNCHRONOUS=1` showed no matching abort in one captured Settings/Home interaction and avoided the observed spinner; lag remained. | Confirmed for one capture | Keep as the current interaction baseline, not as a general stability or performance fix. |
+| Reduced render scale | Scale 2 changes internal output from 1125×2436 to 750×1624, a 55.6% pixel reduction. User perceived a small improvement; the status bar showed a provider-mismatch diagnostic. | Confirmed for one candidate | Scale 2 is a useful diagnostic, not an accepted default. |
+| Adreno 830 initialization | GPU phases 1–3 passed; GMU firmware ran and its HFI message queues came up. | Confirmed for staged bring-up | No UI command submission or accelerated rendering was established. |
+
+## Performance assessment
+
+Severe UI lag remains. One console-handoff run reported approximately 33–34 FPS with substantial pauses. A separate asynchronous-node capture recorded frame windows ranging from 49 and 52 FPS down through 29, 8, 6, and 4 FPS. Those windows are not a controlled benchmark and must not be summarized as an average.
+
+The current leading engineering gap is the missing verified accelerated rendering path. Four active CPUs were observed at approximately 1.991 GHz, and adding cores alone did not produce normal responsiveness. Scale 2 reduced compositor pixel work but had only a small user-perceived benefit and a status-bar compatibility regression.
+
+The next performance report should compare equivalent interactions on one pinned candidate: startup settling time, Settings scroll, Settings-to-Home transition, frame-window distribution, touch delivery latency, compositor assertions, and process restarts. Keep the software-rendering scale-3 run as the reference.
+
+## Wallpaper assessment
+
+The v47 black screen was directly associated with `sb_wallpaper=0`, which skipped `+[SBSUIWallpaperService restoreDefaultWallpaper]`. A later native PosterBoard path fixed the gradient case. PosterBoard initially had no registered extensions; `registerPlugin:` alone failed because LaunchServices received no MobileInstallation metadata. Registering the real GradientPoster application dictionary populated ExtensionKit. A valid LockScreen poster was then accepted after the unsupported Ambient/StandBy role was excluded.
+
+The custom photo path is separate. The private source photo is 736×1318. A local 9:20 derivative is 841×1870. Neither image has been added to the repository or confirmed on-device. The current code's `clockgrad` path draws a simple `CAGradientLayer`; it does not load a user image.
+
+## Safety and data handling
+
+- Recorded boot tests used RAM-staged images and report no Android partition writes.
+- Donor IPSW contents, extracted Apple binaries, full raw device logs, payload binaries, and the user's private wallpaper are excluded from this repository.
+- The secure-indicator guard can hide a camera or microphone indicator. Do not present this build as privacy-equivalent to stock iOS.
+
+## Acceptance gates
+
+1. **Photo wallpaper:** build a separate candidate using the user image through an image-backed wallpaper path; confirm correct composition and screenshots of both Home and Lock screens.
+2. **Responsiveness:** bring up and connect GPU command submission to the renderer, then capture repeatable frame and latency measurements with no compositor aborts.
+3. **App inventory:** account for each installed bundle and explain why only two icons are exposed.
+4. **Display:** render the Lock Screen clock and verify an actual wake sequence.
+5. **Privacy:** replace dropped secure-indicator layers with supported registration or clearly retain the limitation.
