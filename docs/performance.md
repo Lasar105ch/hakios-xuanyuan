@@ -43,6 +43,10 @@ touch_chunked=1 dadabuttons=1 buttons_steps=5
 
 The packaging script in the local engineering tree is `docs/xuanyuan/tools/package-metal-paced.sh`. The resulting device payload is not published in this repository.
 
+## Separate wallpaper candidate
+
+A private v48-photo payload was packaged from the v47 root and configuration with a SpringBoard image layer and the user's local PNG. It retains the v47 software/GL and display-controller-scanout settings (gl=1, dadascan=1, four CPUs, two framebuffer threads). This candidate is a wallpaper experiment, not a performance fix. No device boot or frame capture has been recorded for it.
+
 ## Next controlled validation
 
 1. Recover or rebuild the beat-paced Metal candidate and preserve the current candidate unchanged.
