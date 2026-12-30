@@ -17,15 +17,15 @@ This report summarizes observed results from the iOS 26.6.2 (23G90, `iPhone18,1`
 | Asynchronous compositor failure | `CA::OGL push_surface` asserted on a missing transient surface and `backboardd` aborted in an earlier interaction run. | Confirmed for the affected run | The stack included asynchronous render/retain calls; this does not establish a kernel fault. |
 | Async-rendering control | `CA_DISABLE_ASYNCHRONOUS=1` showed no matching abort in one captured Settings/Home interaction and avoided the observed spinner; lag remained. | Confirmed for one capture | Keep as the current interaction baseline, not as a general stability or performance fix. |
 | Reduced render scale | Scale 2 changes internal output from 1125×2436 to 750×1624, a 55.6% pixel reduction. User perceived a small improvement; the status bar showed a provider-mismatch diagnostic. | Confirmed for one candidate | Scale 2 is a useful diagnostic, not an accepted default. |
-| Adreno 830 initialization | GPU phases 1–3 passed; GMU firmware ran and its HFI message queues came up. | Confirmed for staged bring-up | No UI command submission or accelerated rendering was established. |
+| RedwoodMetal and CoreAnimation | RedwoodMetal opened an Adreno 830 device, the AIR compiler loaded, CoreAnimation pipelines compiled, and the native Glass clock rendered. | Confirmed in an integrated candidate | Some layers still use CPU fallback; one integrated run logged an `SBRendererService` abort. |
 
 ## Performance assessment
 
-Severe UI lag remains. One console-handoff run reported approximately 33–34 FPS with substantial pauses. A separate asynchronous-node capture recorded frame windows ranging from 49 and 52 FPS down through 29, 8, 6, and 4 FPS. Those windows are not a controlled benchmark and must not be summarized as an average.
+Performance varied substantially across candidates. A console-handoff run reported approximately 33–34 FPS with pauses. A software-rendering async-node capture had windows from 49 and 52 FPS down to 29, 8, 6, and 4 FPS; those windows are not a controlled average. A later Metal candidate reached about 51–60 FPS, but its first display path tore.
 
-The current leading engineering gap is the missing verified accelerated rendering path. Four active CPUs were observed at approximately 1.991 GHz, and adding cores alone did not produce normal responsiveness. Scale 2 reduced compositor pixel work but had only a small user-perceived benefit and a status-bar compatibility regression.
+The strongest measured performance result is a Metal plus refresh-paced configuration with six active CPUs and four copy threads, `dadascan` disabled. Its log recorded 269 frames in 5008 ms (about 53 FPS), with 8.584 ms per frame in the driver and 7.3–8.6 ms scaling. This removed the CPU-copy tearing seen with the earlier scanout path. It remains a candidate: repeat interactive tests and check the known `SBRendererService` abort and CPU fallback layers. Four-core software rendering alone was insufficient. Scale 2 helped slightly but had a status-bar compatibility regression.
 
-The next performance report should compare equivalent interactions on one pinned candidate: startup settling time, Settings scroll, Settings-to-Home transition, frame-window distribution, touch delivery latency, compositor assertions, and process restarts. Keep the software-rendering scale-3 run as the reference.
+The next performance run should recover or rebuild the six-core/four-thread Metal candidate and compare it with the software scale-3 baseline using equivalent Settings scroll and Settings-to-Home interactions. Record startup settling time, frame-window distribution, touch delivery latency, compositor assertions, and process restarts.
 
 ## Wallpaper assessment
 
