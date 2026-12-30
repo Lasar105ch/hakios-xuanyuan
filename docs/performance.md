@@ -2,7 +2,7 @@
 
 ## Current assessment
 
-**Status: a substantially faster Metal candidate is measured, but repeatable interactive stability is still open.** A later RedwoodMetal/CoreAnimation run rendered the native Lock Screen Glass clock on the Adreno 830. The best recorded display path reached about 53 FPS in a 5-second window.
+**Status: the best measured path remains about 53 FPS; a new full-system photo/control candidate is built but has not been booted.** Earlier RedwoodMetal/CoreAnimation runs rendered the native Lock Screen Glass clock on the Adreno 830. The new candidate has no device FPS result yet, so the earlier measurement remains the performance reference.
 
 ## Candidate results
 
@@ -49,17 +49,18 @@ A private v48-photo-final payload was packaged from the v47 root and configurati
 
 ## Build and reproduction status
 
-The Mesa 26.2.5 AIR compiler has now been rebuilt locally, so the earlier “no compiler artifacts” statement is stale. The result is not yet a replacement for the measured 53 FPS candidate: the companion Metal bundle contains a zero-length optional fallback shader, and the inspected v15 system root has no RedwoodMetal extension symlink. The updated compiler and bundle have not been tested on-device. Keep the 53 FPS result attributed to the earlier measured candidate; do not present this rebuild as a performance improvement.
+A complete system candidate, `system-v51-complete.apfs`, was generated from the intact 23G90 v15 donor APFS and its manifest. The builder reported 62,060 files, 24,674 directories, and 799 symbolic links. The new manifest entry exposes `System/Library/Extensions/RedwoodMetal.bundle` at `/redwood/lib/RedwoodMetal.bundle`. The image is 5,133,742,080 bytes (SHA-256 `47627a4b65db09ca205e6d8cc983aaf3683b05bd588257d346bc6a6a8292ae1a`).
 
-A boot-ready reproduction still needs a valid fallback AIR blob or a controlled test configuration that avoids it, the system plug-in discovery link, and an on-device run with equivalent Home and Settings interactions.
+The paired private `v50-metal-photo-control.payload` is 32,155,656 bytes (SHA-256 `67147bbf7875297e09696c45c361e2d18209213aa7e2a5f72d02f99983251384`). It contains the user-photo wallpaper candidate and uses `metal_generic=0` to avoid the empty optional generic fallback shader. The system image and payload are separate RAM-staged artifacts; neither the binaries nor the user image are published here.
+
+These candidates have not been loaded onto the phone or booted. No performance gain, visual wallpaper result, or stability result is claimed for them. The 53 FPS result above remains attributed to the earlier measured candidate.
 
 ## Next controlled validation
 
-1. Build a controlled package with the RedwoodMetal system-extension link. Because the current fallback AIR is empty, use `metal_generic=0` only as a diagnostic control or supply a valid fallback; preserve the earlier 53 FPS result as a separate measurement.
-2. Run the same 60-second Home, Settings-scroll, and Settings-to-Home sequence on the candidate and the scale-3 software baseline.
+1. When the target is available, RAM-stage the v51 system image and boot the paired v50 photo/control payload.
+2. Confirm Home and Lock Screen composition, then capture the same 60-second Home, Settings-scroll, and Settings-to-Home sequence as the scale-3 software baseline.
 3. Record frame windows, touch delivery, visual tearing, compositor assertions, and process restarts.
-4. Check whether the `SBRendererService` abort affects the visible shell or only the service.
-5. Retain the candidate only if the frame pacing gain repeats without regressions in Home, Lock Screen, or input.
+4. Retain the candidate as a performance improvement only if the gain repeats without regressions in Home, Lock Screen, or input.
 
 ## Not established
 
