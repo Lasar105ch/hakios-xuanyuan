@@ -1,70 +1,52 @@
-# HakiOS on Xiaomi 15 Ultra (xuanyuan)
+# HakiOS on Xiaomi 15 Ultra
 
-## Bring-up result: iOS 26.6.2 reaches SpringBoard
+An evidence-led porting effort to boot an iOS 26 donor userland on the Xiaomi 15 Ultra (`xuanyuan`, SM8750). This repository records verified results, implementation notes, and unresolved compatibility gates.
 
-**Status:** partial UI boot confirmed on a Xiaomi 15 Ultra (xuanyuan / SM8750), using the iPhone 17 Pro donor build iOS 26.6.2 (23G90, iPhone18,1). The run used Silicium/XNULOADER and RAM-staged images; no phone partitions were flashed.
+> **Project status: research prototype.** SpringBoard and a limited UI have booted, but the system is not feature-complete or suitable for daily use.
 
-Settings → General → About rendered and reported **iOS 26.6.2** and **iPhone 17 Pro**. The user then reported that the visible app set was only Gallery and Settings, with a black wallpaper and very slow interaction. This proves SpringBoard can stay up; it does not mean the port is a complete or usable iOS install.
+## Status summary
 
-## What failed before v47
+| Area | Status | Evidence and limits |
+|---|---|---|
+| Boot and SpringBoard | **Partial success** | iOS 26.6.2 (23G90, iPhone18,1 donor) reached Settings and SpringBoard on the Xiaomi 15 Ultra through Silicium/XNULOADER using RAM-staged images. |
+| Wallpaper | **Gradient verified** | A native GradientPoster configuration rendered on Home and Lock screens. The user-supplied cat photo has not yet been integrated as an image-backed poster. |
+| Responsiveness | **Not usable yet** | Severe lag remains. Recorded frame windows vary widely; reduced render scale helped slightly but produced a status-bar mismatch. |
+| GPU acceleration | **In progress** | Adreno 830 GPU power, GMU firmware, SMMU mapping, and GMU message queues have passed staged bring-up. UI command submission and accelerated rendering are not verified. |
+| Apps and services | **Incomplete** | The visible Home Screen has been reported with only two apps. The exact cause has not been isolated. |
+| Input and display wake | **Incomplete** | Touch has worked in measured runs. Physical power/wake and the Lock Screen clock remain unresolved. |
+| Secure indicators | **Workaround with limitation** | The v47 guard prevents a SpringBoard exception by dropping unsupported secure-indicator layers. Camera/microphone indicators may therefore be absent. |
 
-The earlier minimal root image did not include the normal launchd job plists needed to bring up the UI. Adding the donor boot jobs (21 jobs) plus the local `systemstatusd` job allowed `backboardd` and `SpringBoard` to launch.
+## Device and donor
 
-That v46 boot then crash-looped SpringBoard. Its log contained:
+- **Target:** Xiaomi 15 Ultra (`xuanyuan`, SM8750).
+- **Donor:** iPhone 17 Pro identity, iOS 26.6.2 build 23G90 (`iPhone18,1`).
+- **Boot path:** Silicium/XNULOADER; successful tests staged images in memory and did not write Android partitions.
 
-```text
-*** Terminating app due to uncaught exception 'CASecureIndicatorLayerInvalidName',
-reason: 'Invalid indicator name Camera'
-libc++abi: terminating due to uncaught exception of type NSException
-```
+## Findings
 
-The exception came from Core Animation's `-[CASecureIndicatorLayer _copyRenderLayer:layerFlags:commitFlags:]` path during SpringBoard's first display transaction. This matches a documented HakiOS iOS 26 bring-up case: an iPhone18,1 identity requests the Camera secure indicator, but the boot has no ExclaveOS cryptex to provide it. A separate measured virtual-display bring-up found the same invalid-name exception when no secure-indicator slots were registered. See [HakiOS's Darwin 26 notes](https://github.com/oosexgang/hakios-xnu-kernel/blob/common/Documentation/darwin26-boot.md) and [the measured guard result](https://lakr233.github.io/vphone-cli/research/Guest/iphone_duo_bringup/fold-guard.html).
+- A v46 SpringBoard crash was caused by `CASecureIndicatorLayerInvalidName` for the Camera indicator. The published v47 guard contains that exception in the measured run; it is a compatibility workaround with a privacy-indicator cost.
+- The first black-wallpaper run explicitly used `sb_wallpaper=0`. Later PosterBoard work registered the real GradientPoster extension, created a native configuration, and committed a LockScreen role update. The unsupported Ambient/StandBy role had to be excluded because its finalization rolled back the valid LockScreen update.
+- `CA_DISABLE_ASYNCHRONOUS=1` avoided a tested `CA::OGL push_surface` abort and black spinner in one interaction run. It did not eliminate lag or establish long-run stability.
+- Render scale 2 reduced the internal pixel count by 55.6% and slightly reduced perceived lag, but iOS selected no matching status-bar visual provider. Scale 3 remains the baseline.
+- The GPU has not yet been connected to a verified interactive rendering path. GPU initialization success alone is not evidence of UI acceleration.
 
-## v47 workaround and validation
+## Active work
 
-v47 adds a small Objective-C guard dylib to SpringBoard's injected libraries. It swizzles only `CASecureIndicatorLayer._copyRenderLayer:layerFlags:commitFlags:`, calls the original implementation, catches its Objective-C exception when the virtual display cannot render the secure indicator, logs the skip, and returns `NULL` for that layer. The rest of the Core Animation transaction can continue.
+1. Add the private user image through a supported image-backed PosterBoard configuration and verify both Home and Lock screens.
+2. Complete a GPU command-submission and userland rendering path, then compare frame times against the stable software-rendering baseline.
+3. Identify why only two Home Screen apps are visible by checking installed bundles, icon metadata, and LaunchServices state.
+4. Restore the Lock Screen clock and physical display wake.
+5. Replace the secure-indicator exception guard with valid indicator registration if the guest can support it.
 
-The v47 confirm log showed:
+## Technical reports
 
-- `secure-indicator exception guard installed`
-- six `skipped unavailable secure-indicator render layer` messages
-- BackBoard connecting SpringBoard and sending `systemShellDidFinishLaunching`
-- no SpringBoard SIGABRT in the captured run; XNULOADER still reported `result: running 0 0`
+- [Engineering findings and evidence register](docs/engineering-findings.md)
+- [Performance investigation](docs/performance.md)
+- [Wallpaper integration](docs/wallpaper.md)
+- [v47 secure-indicator guard source](userland/secureindicator_guard.m)
 
-The framebuffer capture showed the Settings About page with iOS 26.6.2 and iPhone 17 Pro. The exact implementation used in the passing payload is published at [userland/secureindicator_guard.m](userland/secureindicator_guard.m); the payload and donor firmware are intentionally not included here.
+## Reproducibility and scope
 
-**Security limitation:** this workaround drops secure-indicator render layers that throw. The camera/microphone privacy indicator may not be visible in this guest. It is a bring-up workaround, not a daily-driver configuration.
+Results are tied to the stated donor build and individual test candidates. A successful boot does not imply complete iOS compatibility. The repository does not contain the donor IPSW, extracted Apple binaries, full device logs, payload binaries, or the user's personal wallpaper image.
 
-## Additional device results
-
-A separate wallpaper integration candidate successfully registered the real GradientPoster extension metadata, created a native poster configuration, and committed a LockScreen role update. Device captures confirmed a cyan-to-blue gradient on both the desktop and lock screen. This addresses the earlier black background: `sb_wallpaper=0` explained the v47 result, while restoring wallpaper also required registering the poster extension and avoiding the unsupported Ambient/StandBy role, whose finalization rolled back the valid LockScreen change.
-
-The latest verified wallpaper retry still had no lock-screen clock digits. StandBy wallpaper remains unsupported until its provider is ported, and physical power/wake is not working. A wallpaper-restored candidate and its evidence are documented locally; the binary and donor firmware are not published here.
-
-Performance remains open. One measured run reported 33–34 FPS with long pauses. `CA_DISABLE_ASYNCHRONOUS=1` avoided the tested black-spinner/compositor failure but did not remove lag. Render scale 2 reduced lag slightly but caused a red status-bar provider mismatch, so scale 3 remains the baseline. The Adreno 830 has passed initial power/clock checks, but interactive accelerated rendering is not yet verified.
-
-A later wallpaper-restored capture showed Photos and Settings. The user’s report of only Gallery and Settings remains consistent with a limited visible app set; its cause has not been isolated.
-
-## Current visible limitations
-
-### Black wallpaper
-
-The v47 boot arguments include `sb_wallpaper=0`, and the SpringBoard injection skips `+[SBSUIWallpaperService restoreDefaultWallpaper]`; this directly explains that run’s black background. A later candidate restored the gradient through native PosterBoard/ExtensionKit registration and LockScreen role setup. Use the later wallpaper-restored candidate as the baseline for further UI work; do not treat the old v47 black background as the current ceiling.
-
-### Very slow UI
-
-The boot arguments cap the guest at `cpus=4`. They include `gl=1`, but the v47 `/redwood/lib` overlay does not contain `libredwood-gl.dylib` or its companion AIR library, so that OpenGL injection cannot load. The Adreno 830 has passed initial power/clock checks, but accelerated UI rendering is not verified. A separate run measured 33–34 FPS with substantial pauses; disabling asynchronous rendering avoided one tested compositor failure but did not improve lag. Render scale 2 helped slightly but broke the status-bar provider match, so scale 3 remains the baseline.
-
-### Only Gallery and Settings visible
-
-This is the user's observation from the current Home Screen. The cause is not yet isolated. SpringBoard's log has many failed lookups for services not included or not running (including network, carrier, and media services); these show that the guest userland is incomplete, but they do not by themselves explain the two-icon app list. Next, compare the packaged application bundles, icon metadata, and required launchd jobs against the donor.
-
-## Next work
-
-1. Reproduce the verified wallpaper-restored candidate and preserve its boot arguments and logs as the new baseline.
-2. Explain the limited app list by comparing packaged bundles, icon metadata, and LaunchServices registration.
-3. Improve responsiveness against the scale-3 baseline; keep the async-rendering workaround and investigate accelerated rendering separately.
-4. Restore the lock-screen clock and port physical display wake.
-5. Replace the exception catch with real secure-indicator registration if the virtual display path can support it.
-
-No firmware, extracted Apple binaries, full boot logs, or unique handset identifiers are included in this repository.
+Device tests should preserve a known-good Android recovery path. Findings distinguish observed behavior from hypotheses; unverified fixes are labeled as such.
