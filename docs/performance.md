@@ -45,7 +45,11 @@ The packaging script in the local engineering tree is `docs/xuanyuan/tools/packa
 
 ## Separate wallpaper candidate
 
-A private v48-photo payload was packaged from the v47 root and configuration with a SpringBoard image layer and the user's local PNG. It retains the v47 software/GL and display-controller-scanout settings (gl=1, dadascan=1, four CPUs, two framebuffer threads). This candidate is a wallpaper experiment, not a performance fix. No device boot or frame capture has been recorded for it.
+A private v48-photo-final payload was packaged from the v47 root and configuration with a SpringBoard image layer and the user's local PNG. It retains the v47 software/GL and display-controller-scanout settings (gl=1, dadascan=1, four CPUs, two framebuffer threads). This candidate is a wallpaper experiment, not a performance fix. No device boot or frame capture has been recorded for it.
+
+## Reproduction blocker
+
+The current workspace has no built `libredwoodair.dylib`, `RedwoodMetal` bundle, or packaged payload for the recorded 53 FPS run. That measured candidate cannot be repackaged from available outputs yet; its build artifacts must be recovered or the Mesa 26 AIR compiler and Metal bundle must be rebuilt before the next performance boot.
 
 ## Next controlled validation
 
