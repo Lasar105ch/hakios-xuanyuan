@@ -55,7 +55,7 @@ A boot-ready reproduction still needs a valid fallback AIR blob or a controlled 
 
 ## Next controlled validation
 
-1. Recover or rebuild the beat-paced Metal candidate and preserve the current candidate unchanged.
+1. Build a controlled package with the RedwoodMetal system-extension link. Because the current fallback AIR is empty, use `metal_generic=0` only as a diagnostic control or supply a valid fallback; preserve the earlier 53 FPS result as a separate measurement.
 2. Run the same 60-second Home, Settings-scroll, and Settings-to-Home sequence on the candidate and the scale-3 software baseline.
 3. Record frame windows, touch delivery, visual tearing, compositor assertions, and process restarts.
 4. Check whether the `SBRendererService` abort affects the visible shell or only the service.
