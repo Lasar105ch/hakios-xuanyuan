@@ -31,7 +31,7 @@ The v47 confirm log showed:
 - BackBoard connecting SpringBoard and sending `systemShellDidFinishLaunching`
 - no SpringBoard SIGABRT in the captured run; XNULOADER still reported `result: running 0 0`
 
-The framebuffer capture showed the Settings About page with iOS 26.6.2 and iPhone 17 Pro. The exact implementation used in the passing payload is in `userland/secureindicator_guard.m` in the working tree that produced v47; the payload and donor firmware are intentionally not included here.
+The framebuffer capture showed the Settings About page with iOS 26.6.2 and iPhone 17 Pro. The exact implementation used in the passing payload is published at [userland/secureindicator_guard.m](userland/secureindicator_guard.m); the payload and donor firmware are intentionally not included here.
 
 **Security limitation:** this workaround drops secure-indicator render layers that throw. The camera/microphone privacy indicator may not be visible in this guest. It is a bring-up workaround, not a daily-driver configuration.
 
@@ -56,4 +56,4 @@ This is the user's observation from the current Home Screen. The cause is not ye
 3. Bring up a supported GPU/OpenGL path or revise the CPU configuration, then measure frame times.
 4. Replace the exception catch with real secure-indicator registration if the virtual display path can support it.
 
-No IPSW, extracted Apple binaries, full boot logs, or phone identifiers are included in this repository.
+No firmware, extracted Apple binaries, full boot logs, or unique handset identifiers are included in this repository.
