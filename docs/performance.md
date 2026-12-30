@@ -8,6 +8,7 @@
 
 | Candidate/path | Result | Limitations |
 |---|---|---|
+| v47 GL plus display-controller scanout (`gl=1`, `dadascan=1`, Metal off) | Three later windows recorded 185 frames/5031 ms (about 36 FPS), 53/5168 ms (about 10 FPS), and 30/5006 ms (about 5 FPS). Longest frames were 77–84 ms. | Separate capture windows, not one average; the run became progressively less responsive. This is the closest logged baseline to the severe lag observed during the v47 boot. |
 | Software render, scale 3 | Roughly 33–34 FPS in one console-handoff run, with pauses. Another async-node capture recorded windows at 49, 52, 29, 8, 6, and 4 FPS. | These are different capture windows and candidates, not a single controlled benchmark. Severe perceived lag remained. |
 | Metal with `dadascan=1` | About 51–60 FPS and native Glass clock. | The CPU scaling copy raced panel scanout and produced tearing. |
 | Metal with beat-paced scaling | `cpus=6`, `fb_threads=4`, `dadascan` off: 269 frames in 5008 ms, about 53 FPS. Driver reported 8584 μs per frame; scaling took about 7.3–8.6 ms. | Best measured candidate, but requires repeat Home/Settings interaction tests. Some layers still use CPU fallback. |
