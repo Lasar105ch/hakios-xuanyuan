@@ -47,9 +47,11 @@ The packaging script in the local engineering tree is `docs/xuanyuan/tools/packa
 
 A private v48-photo-final payload was packaged from the v47 root and configuration with a SpringBoard image layer and the user's local PNG. It retains the v47 software/GL and display-controller-scanout settings (gl=1, dadascan=1, four CPUs, two framebuffer threads). This candidate is a wallpaper experiment, not a performance fix. No device boot or frame capture has been recorded for it.
 
-## Reproduction blocker
+## Build and reproduction status
 
-The current workspace has no built `libredwoodair.dylib`, `RedwoodMetal` bundle, or packaged payload for the recorded 53 FPS run. That measured candidate cannot be repackaged from available outputs yet; its build artifacts must be recovered or the Mesa 26 AIR compiler and Metal bundle must be rebuilt before the next performance boot.
+The Mesa 26.2.5 AIR compiler has now been rebuilt locally, so the earlier “no compiler artifacts” statement is stale. The result is not yet a replacement for the measured 53 FPS candidate: the companion Metal bundle contains a zero-length optional fallback shader, and the inspected v15 system root has no RedwoodMetal extension symlink. The updated compiler and bundle have not been tested on-device. Keep the 53 FPS result attributed to the earlier measured candidate; do not present this rebuild as a performance improvement.
+
+A boot-ready reproduction still needs a valid fallback AIR blob or a controlled test configuration that avoids it, the system plug-in discovery link, and an on-device run with equivalent Home and Settings interactions.
 
 ## Next controlled validation
 
