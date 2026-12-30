@@ -9,7 +9,7 @@ An evidence-led porting effort to boot an iOS 26 donor userland on the Xiaomi 15
 | Area | Status | Evidence and limits |
 |---|---|---|
 | Boot and SpringBoard | **Partial success** | iOS 26.6.2 (23G90, iPhone18,1 donor) reached Settings and SpringBoard on the Xiaomi 15 Ultra through Silicium/XNULOADER using RAM-staged images. |
-| Wallpaper | **Gradient verified** | A native GradientPoster configuration rendered on Home and Lock screens. The user-supplied cat photo has not yet been integrated as an image-backed poster. |
+| Wallpaper | **Gradient verified; private photo candidate built** | The native GradientPoster configuration rendered on Home and Lock screens. A separate local image-layer candidate now stages the user photo in the RAM root; device rendering is unverified and it is not a native PosterBoard provider. |
 | Responsiveness | **Improved candidate; validation pending** | The v47 GL/scanout run degraded across three later 5-second windows (about 36, 10, and 5 FPS). A separate Metal plus refresh-paced candidate logged about 53 FPS over 5 seconds. Stability and equivalent interaction tests remain open. |
 | GPU acceleration | **Partial rendering verified** | RedwoodMetal created an Adreno 830 device and CoreAnimation rendered the native Glass clock. Some layers still use CPU fallback; the integrated run also recorded a service abort. |
 | Apps and services | **Incomplete** | The visible Home Screen has been reported with only two apps. The exact cause has not been isolated. |
@@ -33,7 +33,7 @@ An evidence-led porting effort to boot an iOS 26 donor userland on the Xiaomi 15
 
 ## Active work
 
-1. Add the private user image through a supported image-backed PosterBoard configuration and verify both Home and Lock screens.
+1. Boot and inspect the private image-layer candidate on Home and Lock screens; keep native image-backed PosterBoard support as a separate compatibility task.
 2. Recover or rebuild the measured Metal/beat-paced candidate, repeat equivalent Home and Settings interactions, and retain it only if frame pacing and compositor stability hold.
 3. Identify why only two Home Screen apps are visible by checking installed bundles, icon metadata, and LaunchServices state.
 4. Restore the Lock Screen clock and physical display wake.
