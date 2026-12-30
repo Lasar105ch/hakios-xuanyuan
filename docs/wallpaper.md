@@ -6,7 +6,7 @@ The first v47 wallpaper run used `sb_wallpaper=0`; SpringBoard skipped `+[SBSUIW
 
 Later work brought up PosterBoard's native wallpaper path. The guest initially had no registered PosterBoard extensions. A plain `registerPlugin:` call failed because LaunchServices received no MobileInstallation metadata. Registering the real GradientPoster application metadata populated ExtensionKit; native poster configuration creation succeeded. The LockScreen role update succeeded after the unsupported Ambient/StandBy role was removed. Device screenshots confirmed the cyan-blue GradientPoster on Home and Lock screens.
 
-StandBy wallpaper is not supported because the corresponding provider is absent. The latest verified lock-screen result had no clock digits. Physical display wake is also unresolved.
+StandBy wallpaper is not supported because the corresponding provider is absent. One later RedwoodMetal candidate rendered the native Lock Screen Glass clock, while an earlier wallpaper-restored software candidate had no clock digits. Physical display wake remains unresolved.
 
 ## User photo
 
