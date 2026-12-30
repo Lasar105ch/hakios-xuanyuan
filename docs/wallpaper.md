@@ -12,14 +12,13 @@ StandBy wallpaper is not supported because the corresponding provider is absent.
 
 The user supplied a portrait cat photo for a custom wallpaper. The original file remains private and is not stored in this repository. Its source dimensions are 736×1318. A local 9:20 derivative at 841×1870 was prepared to avoid cutting into the cat with the target screen's narrower aspect ratio. The derivative is an image-generation edit, not a pixel-identical extension of the source.
 
-**Status: not yet integrated or tested on the phone.** The current `clockgrad` injection inserts a `CAGradientLayer`; it does not load an image. The confirmed GradientPoster path therefore cannot yet be claimed to support the supplied photo.
+**Status: private image candidate built; device validation pending.** A separate `libhakiphotowall.dylib` loads `/redwood/share/haki-wallpaper.png` and inserts an aspect-fill `UIImageView` into the first matching SpringBoard Wallpaper/CoverSheet window. It is loaded only in SpringBoard and does not alter the existing PosterBoard implementation. The local v48-photo candidate was packaged from the v47 root/configuration with the private image and this library; it has not been booted. This is a visual fallback, not a native PosterBoard photo configuration, and Home/Lock rendering is not yet confirmed.
 
 ## Integration plan
 
-1. Keep the private image in a local, RAM-staged candidate only; do not add it to GitHub.
-2. Inspect the real PosterBoard provider/configuration API used by the successful GradientPoster path and add a static image-backed configuration or a supported file-backed provider.
-3. Keep the known-good gradient candidate intact and create a separately named photo candidate.
-4. Verify the photo's framing, display dimensions, Home and Lock Screen rendering, and boot stability from device screenshots.
-5. Record the payload/root hashes and results without publishing the personal image or donor IPSW.
+1. Boot the private v48-photo candidate and confirm that the image is visible beneath the Lock Screen and Home Screen.
+2. Check framing, navigation between Lock and Home, relaunch behavior, and boot stability from device captures.
+3. Keep native PosterBoard photo support as a separate follow-up; the current image layer does not provide PosterBoard persistence or settings integration.
+4. Record candidate/root hashes and device results without publishing the personal image or donor IPSW.
 
 Do not replace the successful native wallpaper path with an unverified direct layer overlay and call it a PosterBoard fix.
