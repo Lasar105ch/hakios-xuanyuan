@@ -61,7 +61,7 @@ This is the user's observation from the current Home Screen. The cause is not ye
 
 ## Next work
 
-1. Inventory the donor app bundles and v47's mounted system image to explain the limited app list.
+1. Reproduce the verified wallpaper-restored candidate and preserve its boot arguments and logs as the new baseline.
 2. Explain the limited app list by comparing packaged bundles, icon metadata, and LaunchServices registration.
 3. Improve responsiveness against the scale-3 baseline; keep the async-rendering workaround and investigate accelerated rendering separately.
 4. Restore the lock-screen clock and port physical display wake.
