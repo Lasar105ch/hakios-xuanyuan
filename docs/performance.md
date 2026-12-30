@@ -1,38 +1,57 @@
 # Performance investigation
 
-## Current result
+## Current assessment
 
-**Status: severe lag; no verified full UI acceleration.** SpringBoard and Settings work, but interaction performance is not yet normal.
+**Status: a substantially faster Metal candidate is measured, but repeatable interactive stability is still open.** A later RedwoodMetal/CoreAnimation run rendered the native Lock Screen Glass clock on the Adreno 830. The best recorded display path reached about 53 FPS in a 5-second window.
 
-## Measurements and observations
+## Candidate results
 
-| Observation | Result | Qualification |
+| Candidate/path | Result | Limitations |
 |---|---|---|
-| Console-handoff run | Roughly 33–34 FPS with long pauses. | A device observation, not a controlled average. |
-| Async-node control | Captured windows: 49, 52, 29, 8, 6, and 4 FPS. | Windows vary by phase and are not a representative aggregate. |
-| CPU configuration | Four active cores reported at about 1.991 GHz; user still reported severe lag. | More CPU alone did not make the UI usable. |
-| Render scale 2 | Internal render size 750×1624 instead of 1125×2436; 55.6% fewer pixels. User reported a small improvement. | A red status bar indicated no matching system status-bar provider. |
-| GPU | Adreno 830 phase 1–3 bring-up passed, including GMU firmware start and HFI queues. | Command submission and UI acceleration are unverified. |
+| Software render, scale 3 | Roughly 33–34 FPS in one console-handoff run, with pauses. Another async-node capture recorded windows at 49, 52, 29, 8, 6, and 4 FPS. | These are different capture windows and candidates, not a single controlled benchmark. Severe perceived lag remained. |
+| Metal with `dadascan=1` | About 51–60 FPS and native Glass clock. | The CPU scaling copy raced panel scanout and produced tearing. |
+| Metal with beat-paced scaling | `cpus=6`, `fb_threads=4`, `dadascan` off: 269 frames in 5008 ms, about 53 FPS. Driver reported 8584 μs per frame; scaling took about 7.3–8.6 ms. | Best measured candidate, but requires repeat Home/Settings interaction tests. Some layers still use CPU fallback. |
+| Render scale 2 | Internal output 750×1624 instead of 1125×2436 (55.6% fewer pixels); user noticed a small improvement. | Status bar displayed the no-matching-provider diagnostic. Scale 3 remains the reference. |
 
-## Stability findings
+The beat-paced configuration waits for the display refresh and uses four copy threads for the CPU scale-up. It is a different path from `dadascan=1`; do not combine their FPS and tear results.
 
-An earlier interaction caused `CA::OGL push_surface` to assert because a transient surface was not present in the compositor's list. `backboardd` then aborted and SpringBoard restarted. The symbolized path included `Context::push_surface`, `AsynchronousNode::retain_surface`, and `ImagingNode::render`.
+## Metal and compositor
 
-`CA_DISABLE_BACKDROP_CACHE=1` did not prevent the failure. A separate `CA_DISABLE_ASYNCHRONOUS=1` run completed the tested Settings/Home interaction without that assertion or the black spinner. The user still reported lag. Keep the async setting in the measured stability baseline; do not call it a speed fix or long-term stability proof.
+RedwoodMetal opened the Adreno 830 device, loaded its AIR compiler library, and compiled CoreAnimation pipelines. The integrated candidate displayed the native iOS Glass clock. This is stronger evidence than GMU startup alone and establishes that real UI layers reached the Metal path.
 
-## Interpretation
+Known limits remain:
 
-The software renderer and missing GPU command path are the main performance targets. The evidence does not yet isolate one exact hot loop. Lower render scale reduces pixel work but only slightly helped and introduced a UI provider mismatch. Additional CPU flags should not be treated as a substitute for renderer acceleration.
+- `SBRendererService` must stay off the Metal client list; when it joined, the Lock Screen rendered black.
+- Some CoreAnimation layers still take the CPU fallback.
+- An integrated run recorded one `SBRendererService` abort while `backboardd` stayed up.
+- The earlier `CA::OGL push_surface` missing-transient-surface abort was absent in one `CA_DISABLE_ASYNCHRONOUS=1` interaction capture, but lag remained in that software-rendering run.
 
-## Next controlled run
+Keep `CA_DISABLE_ASYNCHRONOUS=1` in the tested interaction baseline. It is a stability control, not the source of the 53 FPS result.
 
-Use one known-good root and kernel candidate, with the asynchronous-rendering workaround and scale 3. Repeat the same Home, Settings scroll, and return-to-Home sequence. Record frame windows, input-delivery latency, and all compositor/backboardd restarts. Then compare a separate scale-2 candidate to quantify the tradeoff.
+## Best recorded beat-paced configuration
 
-GPU work should continue from the phase-3 GMU/HFI result toward command queues, command submission, and a userland renderer bridge. Mark acceleration complete only after a real SpringBoard frame is rendered through that path and repeatable measurements improve without compositor errors.
+```text
+cpus=6 fb_threads=4 bootcpu=2
+caenv=CA_DISABLE_ASYNCHRONOUS=1
+dadagpu=6 dadagpu_keep=1
+metal=1 metal_procs=backboardd metal_arch=0x01000017,0xc camtl=1
+
+xuanyuantouch=1 dadatouch=1 touch_half_ns=2000 dadatouch_delay=1
+touch_chunked=1 dadabuttons=1 buttons_steps=5
+```
+
+The packaging script in the local engineering tree is `docs/xuanyuan/tools/package-metal-paced.sh`. The resulting device payload is not published in this repository.
+
+## Next controlled validation
+
+1. Recover or rebuild the beat-paced Metal candidate and preserve the current candidate unchanged.
+2. Run the same 60-second Home, Settings-scroll, and Settings-to-Home sequence on the candidate and the scale-3 software baseline.
+3. Record frame windows, touch delivery, visual tearing, compositor assertions, and process restarts.
+4. Check whether the `SBRendererService` abort affects the visible shell or only the service.
+5. Retain the candidate only if the frame pacing gain repeats without regressions in Home, Lock Screen, or input.
 
 ## Not established
 
-- No stable FPS average or all-day stability claim.
-- No proof that `cpus=4` is optimal.
-- No proof that GPU firmware startup means the UI uses the GPU.
-- No performance improvement from `CA_DISABLE_ASYNCHRONOUS=1`.
+- No stable long-run FPS average or all-day stability claim.
+- No claim that all CoreAnimation layers are hardware-rendered.
+- No claim that additional CPU cores alone fix the lag.
