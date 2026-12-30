@@ -12,7 +12,7 @@ StandBy wallpaper is not supported because the corresponding provider is absent.
 
 The user supplied a portrait cat photo for a custom wallpaper. The original file remains private and is not stored in this repository. Its source dimensions are 736×1318. A local 9:20 derivative at 841×1870 was prepared to avoid cutting into the cat with the target screen's narrower aspect ratio. The derivative is an image-generation edit, not a pixel-identical extension of the source.
 
-**Status: private image candidate built; device validation pending.** A separate `libhakiphotowall.dylib` loads `/redwood/share/haki-wallpaper.png` and inserts an aspect-fill `UIImageView` into the first matching SpringBoard Wallpaper/CoverSheet window. It is loaded only in SpringBoard and does not alter the existing PosterBoard implementation. The local v48-photo candidate was packaged from the v47 root/configuration with the private image and this library; it has not been booted. This is a visual fallback, not a native PosterBoard photo configuration, and Home/Lock rendering is not yet confirmed.
+**Status: private image candidate built; device validation pending.** A separate `libhakiphotowall.dylib` loads `/redwood/share/haki-wallpaper.png` and inserts an aspect-fill `UIImageView` into matching SpringBoard Wallpaper/CoverSheet windows when the boot arguments contain `photowall=1`. It is injected only into SpringBoard and does not alter the existing PosterBoard implementation. The local `v48-photo-final` candidate was packaged from the v47 root/configuration with the private image and this library; it has not been booted. This is a visual fallback, not a native PosterBoard photo configuration, and Home/Lock rendering is not yet confirmed.
 
 ## Integration plan
 
