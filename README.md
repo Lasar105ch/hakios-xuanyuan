@@ -35,15 +35,25 @@ The framebuffer capture showed the Settings About page with iOS 26.6.2 and iPhon
 
 **Security limitation:** this workaround drops secure-indicator render layers that throw. The camera/microphone privacy indicator may not be visible in this guest. It is a bring-up workaround, not a daily-driver configuration.
 
+## Additional device results
+
+A separate wallpaper integration candidate successfully registered the real GradientPoster extension metadata, created a native poster configuration, and committed a LockScreen role update. Device captures confirmed a cyan-to-blue gradient on both the desktop and lock screen. This addresses the earlier black background: `sb_wallpaper=0` explained the v47 result, while restoring wallpaper also required registering the poster extension and avoiding the unsupported Ambient/StandBy role, whose finalization rolled back the valid LockScreen change.
+
+The latest verified wallpaper retry still had no lock-screen clock digits. StandBy wallpaper remains unsupported until its provider is ported, and physical power/wake is not working. A wallpaper-restored candidate and its evidence are documented locally; the binary and donor firmware are not published here.
+
+Performance remains open. One measured run reported 33–34 FPS with long pauses. `CA_DISABLE_ASYNCHRONOUS=1` avoided the tested black-spinner/compositor failure but did not remove lag. Render scale 2 reduced lag slightly but caused a red status-bar provider mismatch, so scale 3 remains the baseline. The Adreno 830 has passed initial power/clock checks, but interactive accelerated rendering is not yet verified.
+
+A later wallpaper-restored capture showed Photos and Settings. The user’s report of only Gallery and Settings remains consistent with a limited visible app set; its cause has not been isolated.
+
 ## Current visible limitations
 
 ### Black wallpaper
 
-The v47 boot arguments include `sb_wallpaper=0`. The SpringBoard injection explicitly checks this flag and skips `+[SBSUIWallpaperService restoreDefaultWallpaper]`. This is the known direct reason wallpaper restoration was disabled for this run. The next wallpaper trial is to remove or change that argument and check whether the default wallpaper service works without reintroducing a crash.
+The v47 boot arguments include `sb_wallpaper=0`, and the SpringBoard injection skips `+[SBSUIWallpaperService restoreDefaultWallpaper]`; this directly explains that run’s black background. A later candidate restored the gradient through native PosterBoard/ExtensionKit registration and LockScreen role setup. Use the later wallpaper-restored candidate as the baseline for further UI work; do not treat the old v47 black background as the current ceiling.
 
 ### Very slow UI
 
-The boot arguments cap the guest at `cpus=4`. They include `gl=1`, but the v47 `/redwood/lib` overlay does not contain `libredwood-gl.dylib` or its companion AIR library, so the OpenGL injection cannot load. The run also does not request `gpu=1` or Metal. CPU-limited software rendering is therefore the leading explanation for the lag; performance has not yet been measured.
+The boot arguments cap the guest at `cpus=4`. They include `gl=1`, but the v47 `/redwood/lib` overlay does not contain `libredwood-gl.dylib` or its companion AIR library, so that OpenGL injection cannot load. The Adreno 830 has passed initial power/clock checks, but accelerated UI rendering is not verified. A separate run measured 33–34 FPS with substantial pauses; disabling asynchronous rendering avoided one tested compositor failure but did not improve lag. Render scale 2 helped slightly but broke the status-bar provider match, so scale 3 remains the baseline.
 
 ### Only Gallery and Settings visible
 
@@ -52,8 +62,9 @@ This is the user's observation from the current Home Screen. The cause is not ye
 ## Next work
 
 1. Inventory the donor app bundles and v47's mounted system image to explain the limited app list.
-2. Try wallpaper restoration with `sb_wallpaper` enabled.
-3. Bring up a supported GPU/OpenGL path or revise the CPU configuration, then measure frame times.
-4. Replace the exception catch with real secure-indicator registration if the virtual display path can support it.
+2. Explain the limited app list by comparing packaged bundles, icon metadata, and LaunchServices registration.
+3. Improve responsiveness against the scale-3 baseline; keep the async-rendering workaround and investigate accelerated rendering separately.
+4. Restore the lock-screen clock and port physical display wake.
+5. Replace the exception catch with real secure-indicator registration if the virtual display path can support it.
 
 No firmware, extracted Apple binaries, full boot logs, or unique handset identifiers are included in this repository.
