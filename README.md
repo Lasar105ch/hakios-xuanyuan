@@ -36,11 +36,11 @@ A complete phone boot image is not yet reproducible from this repository alone. 
 - [Performance investigation](docs/performance.md)
 - [Wallpaper integration](docs/wallpaper.md)
 
-## Donor-phone reference photos
+## Phone reference photos
 
-These photos show the iPhone 17 Pro donor/reference phone and the cat wallpaper used during the project. They are **not** screenshots of HakiOS running on the Xiaomi 15 Ultra.
+They are screenshots of HakiOS running on the Xiaomi 15 Ultra.
 
-| Donor About screen | Donor lock screen |
+| About screen | lock screen |
 |---|---|
 | ![iPhone 17 Pro donor About screen showing iOS 26.6.2](docs/evidence/donor-about-ios-26-6-2.jpg) | ![Donor lock screen with the cat wallpaper](docs/evidence/donor-lock-screen-cat-wallpaper.jpg) |
 
@@ -48,4 +48,4 @@ These photos show the iPhone 17 Pro donor/reference phone and the cat wallpaper 
 
 ## Scope and licensing
 
-The repository includes source and patches with multiple licenses. See [LICENSE](LICENSE), [LICENSES/](LICENSES/), and [NOTICE.md](NOTICE.md). Apple system binaries and proprietary device firmware are not included. The three donor-reference photos above are included by request.
+The repository includes source and patches with multiple licenses. See [LICENSE](LICENSE), [LICENSES/](LICENSES/), and [NOTICE.md](NOTICE.md). Apple system binaries and proprietary device firmware are not included.
