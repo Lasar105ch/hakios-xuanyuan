@@ -1,0 +1,98 @@
+#!/bin/bash
+# DriverKit interface generator shim for XNU builds on Linux.
+#
+# Keep Xcode's selected IIG first when available. On the verified Linux setup,
+# use Apple's DriverKit-440 binary from the UnixNU toolchain. Never substitute
+# an SDK-era header or emit a placeholder: XNU 12377 needs methods generated
+# from its own .iig inputs.
+ARGS=("$@")
+def=""; hdr=""; impl=""
+while [ $# -gt 0 ]; do
+	case "$1" in
+		--def) def="$2"; shift 2 ;;
+		--header) hdr="$2"; shift 2 ;;
+		--impl) impl="$2"; shift 2 ;;
+		--) break ;;
+		*) shift ;;
+	esac
+done
+
+if [ -z "$def" ] || [ -z "$hdr" ] || [ -z "$impl" ]; then
+	echo "iig shim: expected --def, --header, and --impl arguments" >&2
+	exit 2
+fi
+
+fix_arm64e_iig_impl() {
+	local impl_path="$1"
+	[[ "${XNU_ARCH:-arm64}" == arm64e ]] || return 0
+	python3 - "$impl_path" <<'PY'
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+text = path.read_text()
+old = "#define SimpleMemberFunctionCast(cfnty, self, func) (cfnty)__builtin_load_member_function_pointer(self, func)"
+new = r'''#define SimpleMemberFunctionCast(cfnty, self, func) ({ __typeof__(__builtin_load_member_function_pointer(self, func)) __member_func = __builtin_load_member_function_pointer(self, func); __typeof__(__builtin_ptrauth_type_discriminator(__typeof__(func))) __member_disc = __builtin_ptrauth_type_discriminator(__typeof__(func)); __asm__ volatile(".arch_extension pauth\n\t" "autia %0, %1\n\t" "paciza %0" : "+r"(__member_func) : "r"(__member_disc)); (cfnty)__member_func; })'''
+old_fallback = "#define SimpleMemberFunctionCast(cfnty, self, func) ({ union { typeof(func) memfun; cfnty cfun; } pair; pair.memfun = func; pair.cfun; })"
+new_fallback = r'''#define SimpleMemberFunctionCast(cfnty, self, func) ({ union { typeof(func) memfun; cfnty cfun; } pair; pair.memfun = func; cfnty __member_func = pair.cfun; __typeof__(__builtin_ptrauth_type_discriminator(__typeof__(func))) __member_disc = __builtin_ptrauth_type_discriminator(__typeof__(func)); (cfnty)__builtin_ptrauth_auth_and_resign(__member_func, 0, __member_disc, 0, 0); })'''
+
+changed = False
+if old in text:
+	if text.count(old) != 1:
+		raise SystemExit(f"iig shim: expected one member-function cast macro in {path}")
+	text = text.replace(old, new, 1)
+	changed = True
+elif "SimpleMemberFunctionCast" in text and new not in text:
+	raise SystemExit(f"iig shim: unrecognized member-function cast macro in {path}")
+
+if old_fallback in text:
+	if text.count(old_fallback) != 1:
+		raise SystemExit(f"iig shim: expected one fallback member-function cast macro in {path}")
+	text = text.replace(old_fallback, new_fallback, 1)
+	changed = True
+elif "SimpleMemberFunctionCast" in text and new_fallback not in text:
+	raise SystemExit(f"iig shim: unrecognized fallback member-function cast macro in {path}")
+
+if changed:
+	path.write_text(text)
+PY
+}
+
+run_iig() {
+	local tool="$1"
+	if "$tool" "${ARGS[@]}" >/dev/null 2>&1 && [ -s "$hdr" ]; then
+		fix_arm64e_iig_impl "$impl" || return 1
+		echo "iig shim: generated $(basename "$hdr") with $tool" >&2
+		return 0
+	fi
+	return 1
+}
+
+XCODE_DEVELOPER_DIR="$(xcode-select -p 2>/dev/null || true)"
+REAL_IIG=""
+if [ -n "$XCODE_DEVELOPER_DIR" ]; then
+	REAL_IIG="$XCODE_DEVELOPER_DIR/Toolchains/XcodeDefault.xctoolchain/usr/bin/iig"
+fi
+if [ -n "$REAL_IIG" ] && [ -x "$REAL_IIG" ]; then
+	if run_iig "$REAL_IIG"; then
+		exit 0
+	fi
+	echo "iig shim: selected Xcode IIG failed for $def; trying the verified Linux IIG" >&2
+fi
+
+VERIFIED_IIG="${XNU_IIG:-/opt/unixnu-linux/XcodeDefault.xctoolchain/usr/bin/iig}"
+if [ -x "$VERIFIED_IIG" ]; then
+	IIG_VERSION="$("$VERIFIED_IIG" --version 2>/dev/null || true)"
+	if [ "$IIG_VERSION" != "DriverKit-440" ]; then
+		echo "iig shim: expected DriverKit-440 at $VERIFIED_IIG; got '${IIG_VERSION:-no version output}'" >&2
+		exit 1
+	fi
+	if run_iig "$VERIFIED_IIG"; then
+		exit 0
+	fi
+	echo "iig shim: DriverKit-440 failed to generate $hdr from $def" >&2
+	exit 1
+fi
+
+echo "iig shim: no compatible IIG available; checked '${REAL_IIG:-Xcode not selected}' and $VERIFIED_IIG" >&2
+exit 127

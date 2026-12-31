@@ -1,55 +1,51 @@
 # HakiOS on Xiaomi 15 Ultra
 
-An evidence-led porting effort to boot an iOS 26 donor userland on the Xiaomi 15 Ultra (`xuanyuan`, SM8750). This repository records verified results, implementation notes, and unresolved compatibility gates.
+HakiOS is an experimental iOS 26 bring-up on the Xiaomi 15 Ultra (xuanyuan, SM8750). This repository contains the project source and engineering evidence for the XNU kernel, userland, graphics path, and loader.
 
-> **Project status: research prototype.** SpringBoard and a limited UI have booted, but the system is not feature-complete or suitable for daily use.
+> **Status: research prototype.** The system has reached the HakiOS home screen on the device, but it remains unstable and very slow. It is not suitable for daily use.
 
-## Status summary
+## Current device status
 
-| Area | Status | Evidence and limits |
-|---|---|---|
-| Boot and SpringBoard | **Partial success** | iOS 26.6.2 (23G90, iPhone18,1 donor) reached Settings and SpringBoard on the Xiaomi 15 Ultra through Silicium/XNULOADER using RAM-staged images. |
-| Wallpaper | **Gradient verified; private photo candidate built** | The native GradientPoster configuration rendered on Home and Lock screens. A separate local image-layer candidate now stages the user photo in the RAM root; device rendering is unverified and it is not a native PosterBoard provider. |
-| Responsiveness | **53 FPS candidate measured; current rebuild not boot-ready** | The v47 GL/scanout run degraded across three later 5-second windows (about 36, 10, and 5 FPS). A separate Metal plus refresh-paced candidate logged about 53 FPS over 5 seconds. A local Mesa 26.2.5 compiler rebuild now links without unresolved Mesa/NIR symbols, but its companion Metal bundle still has an empty optional shader fallback. No new device test has been run. |
-| GPU acceleration | **Earlier partial rendering verified; rebuild gated** | An earlier RedwoodMetal candidate created an Adreno 830 device and CoreAnimation rendered the native Glass clock. The latest local compiler build has 44 `rwa_*` exports and no unresolved Mesa/NIR symbols, but its RedwoodMetal companion was compiled with a zero-length `rw_null_air` fallback and has not been run on-device. |
-| Apps and services | **Incomplete** | The visible Home Screen has been reported with only two apps. The exact cause has not been isolated. |
-| Input and display wake | **Incomplete** | Touch has worked in measured runs. Physical power/wake and the Lock Screen clock remain unresolved. |
-| Secure indicators | **Workaround with limitation** | The v47 guard prevents a SpringBoard exception by dropping unsupported secure-indicator layers. Camera/microphone indicators may therefore be absent. |
+| Area | Current finding |
+|---|---|
+| Boot and UI | iOS 26.6.2 (23G90, iPhone18,1 donor) reached SpringBoard and the HakiOS home screen using RAM-staged images. |
+| Responsiveness | The latest reported v64 run was still very laggy, especially after opening an app. A previous measured candidate reached about 53 FPS in one five-second window, but that did not establish a lasting performance fix. |
+| GPU | Partial rendering and Adreno initialization have been observed. The current GPU path is not fully validated, and the Mesa 26.2.5 build is not device-verified. |
+| Apps and input | Photos and Settings were visible in the reported home screen. Physical-button behavior and the broader app set remain incomplete. |
+| Stability | Reboots and crashes have occurred during earlier runs. No claim of long-term stability is made. |
+
+These are observations from individual device runs, not a compatibility claim. More detail and the limits of each measurement are in the reports below.
 
 ## Device and donor
 
-- **Target:** Xiaomi 15 Ultra (`xuanyuan`, SM8750).
-- **Donor:** iPhone 17 Pro identity, iOS 26.6.2 build 23G90 (`iPhone18,1`).
-- **Boot path:** Silicium/XNULOADER; successful tests staged images in memory and did not write Android partitions.
+- **Target:** Xiaomi 15 Ultra (xuanyuan, Qualcomm SM8750).
+- **Donor system:** iOS 26.6.2 build 23G90, identified as iPhone18,1.
+- **Boot path:** Mu-Silicium/XNULOADER work in progress. Successful tests were RAM-staged; they did not write Android partitions.
 
-## Findings
+The companion UEFI project is [MuSilicium-Xuanyuan](https://github.com/Lasar105ch/MuSilicium-Xuanyuan). Its README is the source of truth for UEFI build status and device-specific files.
 
-- A v46 SpringBoard crash was caused by `CASecureIndicatorLayerInvalidName` for the Camera indicator. The published v47 guard contains that exception in the measured run; it is a compatibility workaround with a privacy-indicator cost.
-- The first black-wallpaper run explicitly used `sb_wallpaper=0`. Later PosterBoard work registered the real GradientPoster extension, created a native configuration, and committed a LockScreen role update. The unsupported Ambient/StandBy role had to be excluded because its finalization rolled back the valid LockScreen update.
-- `CA_DISABLE_ASYNCHRONOUS=1` avoided a tested `CA::OGL push_surface` abort and black spinner in one interaction run. It did not eliminate lag or establish long-run stability.
-- Render scale 2 reduced the internal pixel count by 55.6% and slightly reduced perceived lag, but iOS selected no matching status-bar visual provider. Scale 3 remains the baseline.
-- The v47 GL/scanout capture recorded 185 frames in 5031 ms (about 36 FPS), then 53 in 5168 ms (about 10 FPS), then 30 in 5006 ms (about 5 FPS). The capture also recorded frames as long as 77–84 ms. The windows are separate observations, not a controlled average.
-- A later RedwoodMetal candidate compiled CoreAnimation pipelines and rendered the native Glass clock. The first 51–60 FPS scanout candidate still tore; the later beat-paced configuration (six CPUs, four copy threads, `dadascan` off) logged 269 frames in 5008 ms, about 53 FPS, with 7.3–8.6 ms scaling. Some layers remain on CPU fallback, so this is a measured candidate rather than a completed performance fix.
-- A local arm64e Mesa 26.2.5 rebuild now produces a 16,850,480-byte `libredwoodair.dylib` with 44 `rwa_*` exports and no unresolved internal Mesa/NIR/Freedreno/RWA symbols. The associated `RedwoodMetal` bundle was built with a zero-length optional `rw_null_air` header; the source rejects a zero-length fragment. This is build evidence only, not a device-tested renderer.
-- The local v15 donor system tree contains QuartzCore `default.metallib` (9,009,456 bytes), correcting the earlier assumption that this resource was absent from that tree. Its `System/Library/Extensions/RedwoodMetal.bundle` symlink is missing. This is a separate system image and does not establish what is present on the currently booted phone.
+## Build source
 
-## Active work
+Start with the [build-from-source guide](docs/build-from-source.md). It covers the Linux build host, Theos/iPhoneOS SDK, local donor inputs, kernel build, userland build, and loader source.
 
-1. Boot and inspect the private image-layer candidate on Home and Lock screens; keep native image-backed PosterBoard support as a separate compatibility task.
-2. Replace the empty generic-shader fallback or explicitly test a mode that avoids it, add the RedwoodMetal system-extension link, then package the measured Metal/beat-paced configuration and repeat equivalent Home and Settings interactions.
-3. Identify why only two Home Screen apps are visible by checking installed bundles, icon metadata, and LaunchServices state.
-4. Restore the Lock Screen clock and physical display wake.
-5. Replace the secure-indicator exception guard with valid indicator registration if the guest can support it.
+A complete phone boot image is not yet reproducible from this repository alone. The UEFI integration is maintained in the companion repository and is still marked work in progress. Donor iOS files, vendor firmware, toolchains, and generated images are not committed.
 
-## Technical reports
+## Engineering reports
 
 - [Engineering findings and evidence register](docs/engineering-findings.md)
 - [Performance investigation](docs/performance.md)
 - [Wallpaper integration](docs/wallpaper.md)
-- [v47 secure-indicator guard source](userland/secureindicator_guard.m)
 
-## Reproducibility and scope
+## Donor-phone reference photos
 
-Results are tied to the stated donor build and individual test candidates. A successful boot does not imply complete iOS compatibility. The repository does not contain the donor IPSW, extracted Apple binaries, full device logs, payload binaries, or the user's personal wallpaper image. The measured Metal/beat-paced payload is also not included; its boot arguments and device measurements are recorded in the performance report.
+These photos show the iPhone 17 Pro donor/reference phone and the cat wallpaper used during the project. They are **not** screenshots of HakiOS running on the Xiaomi 15 Ultra.
 
-Device tests should preserve a known-good Android recovery path. Findings distinguish observed behavior from hypotheses; unverified fixes are labeled as such.
+| Donor About screen | Donor lock screen |
+|---|---|
+| ![iPhone 17 Pro donor About screen showing iOS 26.6.2](docs/evidence/donor-about-ios-26-6-2.jpg) | ![Donor lock screen with the cat wallpaper](docs/evidence/donor-lock-screen-cat-wallpaper.jpg) |
+
+![Donor home screen with the cat wallpaper and Photos and Settings icons](docs/evidence/donor-home-screen-cat-wallpaper.jpg)
+
+## Scope and licensing
+
+The repository includes source and patches with multiple licenses. See [LICENSE](LICENSE), [LICENSES/](LICENSES/), and [NOTICE.md](NOTICE.md). Apple system binaries and proprietary device firmware are not included. The three donor-reference photos above are included by request.
